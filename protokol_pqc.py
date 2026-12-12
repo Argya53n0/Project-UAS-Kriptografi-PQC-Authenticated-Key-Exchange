@@ -8,7 +8,30 @@ import hashlib
 import os
 import socket
 import struct
+import sys
 from pathlib import Path
+
+# Kode warna ANSI untuk tampilan terminal yang rapi
+RESET = "\033[0m"
+BOLD = "\033[1m"
+DIM = "\033[2m"
+CYAN = "\033[96m"
+GREEN = "\033[92m"
+YELLOW = "\033[93m"
+MAGENTA = "\033[95m"
+RED = "\033[91m"
+BLUE = "\033[94m"
+
+
+def aktifkan_terminal_visual() -> None:
+    """Aktifkan dukungan UTF-8 dan warna ANSI di terminal Windows."""
+    if sys.platform == "win32":
+        os.system("")
+    if hasattr(sys.stdout, "reconfigure"):
+        try:
+            sys.stdout.reconfigure(encoding="utf-8")
+        except Exception:
+            pass
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
@@ -101,17 +124,36 @@ def ringkas_hex(data: bytes, max_bytes: int = 16) -> str:
     return f"{data[:max_bytes].hex()}... ({len(data)} byte)"
 
 
+def cetak_banner(judul: str, subjudul: str) -> None:
+    """Tampilkan header panel sederhana di awal program."""
+    lebar = max(len(judul), len(subjudul)) + 4
+    print(f"\n{CYAN}╭{'─' * lebar}╮{RESET}")
+    print(f"{CYAN}│{RESET}  {BOLD}{judul.ljust(lebar - 4)}{RESET}  {CYAN}│{RESET}")
+    print(f"{CYAN}│{RESET}  {DIM}{subjudul.ljust(lebar - 4)}{RESET}  {CYAN}│{RESET}")
+    print(f"{CYAN}╰{'─' * lebar}╯{RESET}\n")
+
+
+def cetak_kunci_sesi(peran: str, shared_secret: bytes, kunci: dict) -> None:
+    """Tampilkan ringkasan kunci hasil handshake dalam kotak rapi."""
+    print(f"{MAGENTA}╭─ [{peran}] Ringkasan Kunci Sesi (HKDF-SHA3-256) ──────────────╮{RESET}")
+    print(f"{MAGENTA}│{RESET}  Shared Secret : {BOLD}{ringkas_hex(shared_secret)}{RESET}")
+    print(f"{MAGENTA}│{RESET}  Kunci C -> S  : {ringkas_hex(kunci['key_c2s'])}")
+    print(f"{MAGENTA}│{RESET}  Kunci S -> C  : {ringkas_hex(kunci['key_s2c'])}")
+    print(f"{MAGENTA}╰──────────────────────────────────────────────────────────────╯{RESET}")
+
+
 def cetak_proses_enkripsi(
     peran: str, counter: int, base_iv: bytes, plaintext: bytes, record: bytes
 ) -> None:
     """Tampilkan visual proses enkripsi AES-256-GCM di terminal."""
     nonce = buat_nonce(base_iv, counter)
     ciphertext = record[8:]
-    print(f"[{peran}] +-- ENKRIPSI AES-256-GCM (Record #{counter}) --")
-    print(f"[{peran}] | Plaintext  : {plaintext.decode('utf-8', errors='replace')}")
-    print(f"[{peran}] | Nonce      : {nonce.hex()} (12 byte)")
-    print(f"[{peran}] | Ciphertext : {ringkas_hex(ciphertext)}")
-    print(f"[{peran}] +-----------------------------------------")
+    teks = plaintext.decode("utf-8", errors="replace")
+    print(f"\n{CYAN}╭─ [{peran}] ENKRIPSI AES-256-GCM · Record #{counter} ───────────────────╮{RESET}")
+    print(f"{CYAN}│{RESET}  Plaintext  : {GREEN}{BOLD}{teks}{RESET}")
+    print(f"{CYAN}│{RESET}  Nonce (IV) : {YELLOW}{nonce.hex()}{RESET} {DIM}(12 byte){RESET}")
+    print(f"{CYAN}│{RESET}  Ciphertext : {YELLOW}{ringkas_hex(ciphertext)}{RESET}")
+    print(f"{CYAN}╰──────────────────────────────────────────────────────────────╯{RESET}")
 
 
 def cetak_proses_dekripsi(
@@ -120,11 +162,12 @@ def cetak_proses_dekripsi(
     """Tampilkan visual proses dekripsi AES-256-GCM di terminal."""
     nonce = buat_nonce(base_iv, counter)
     ciphertext = record[8:]
-    print(f"[{peran}] +-- DEKRIPSI AES-256-GCM (Record #{counter}) --")
-    print(f"[{peran}] | Ciphertext : {ringkas_hex(ciphertext)}")
-    print(f"[{peran}] | Nonce      : {nonce.hex()} (12 byte)")
-    print(f"[{peran}] | Plaintext  : {plaintext.decode('utf-8', errors='replace')}")
-    print(f"[{peran}] +-----------------------------------------")
+    teks = plaintext.decode("utf-8", errors="replace")
+    print(f"\n{BLUE}╭─ [{peran}] DEKRIPSI AES-256-GCM · Record #{counter} ───────────────────╮{RESET}")
+    print(f"{BLUE}│{RESET}  Ciphertext : {YELLOW}{ringkas_hex(ciphertext)}{RESET}")
+    print(f"{BLUE}│{RESET}  Nonce (IV) : {YELLOW}{nonce.hex()}{RESET} {DIM}(12 byte){RESET}")
+    print(f"{BLUE}│{RESET}  Plaintext  : {GREEN}{BOLD}{teks}{RESET}")
+    print(f"{BLUE}╰──────────────────────────────────────────────────────────────╯{RESET}")
 
 
 def muat_atau_buat_identitas_server(
