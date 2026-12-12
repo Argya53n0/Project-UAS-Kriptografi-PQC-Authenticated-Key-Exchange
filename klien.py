@@ -10,10 +10,13 @@ from protokol_pqc import (
     DEFAULT_HOST,
     DEFAULT_PORT,
     SERVER_PK_FILE,
+    cetak_proses_dekripsi,
+    cetak_proses_enkripsi,
     dekripsi_record,
     enkripsi_record,
     hitung_hash_transkrip,
     kirim_paket,
+    ringkas_hex,
     terima_paket,
     turunkan_kunci_sesi,
 )
@@ -48,20 +51,27 @@ def jalankan_klien(host: str, port: int, dsa_pk: bytes, pesan_otomatis: str | No
         transcript_hash = hitung_hash_transkrip(client_nonce, kem_pk, ct)
         kunci = turunkan_kunci_sesi(shared_secret, transcript_hash)
         print("[Klien] Handshake berhasil! Kunci sesi AES-256-GCM siap.")
+        print(f"[Klien]   Shared Secret : {ringkas_hex(shared_secret)}")
+        print(f"[Klien]   Kunci C->S    : {ringkas_hex(kunci['key_c2s'])}")
+        print(f"[Klien]   Kunci S->C    : {ringkas_hex(kunci['key_s2c'])}")
 
         counter_c2s = 1
         counter_s2c = 1
 
         if pesan_otomatis is not None:
+            pesan_bytes = pesan_otomatis.encode("utf-8")
             record = enkripsi_record(
-                kunci["key_c2s"], kunci["iv_c2s"], counter_c2s, pesan_otomatis.encode("utf-8")
+                kunci["key_c2s"], kunci["iv_c2s"], counter_c2s, pesan_bytes
             )
+            cetak_proses_enkripsi("Klien", counter_c2s, kunci["iv_c2s"], pesan_bytes, record)
             counter_c2s += 1
             kirim_paket(sock, record)
+
+            record_masuk = terima_paket(sock)
             balasan = dekripsi_record(
-                kunci["key_s2c"], kunci["iv_s2c"], counter_s2c, terima_paket(sock)
+                kunci["key_s2c"], kunci["iv_s2c"], counter_s2c, record_masuk
             )
-            print(f"[Klien] Balasan server (dekripsi): {balasan.decode('utf-8')}")
+            cetak_proses_dekripsi("Klien", counter_s2c, kunci["iv_s2c"], record_masuk, balasan)
             return
 
         print("\nKetik pesan terenkripsi (ketik 'keluar' untuk mengakhiri):")
@@ -69,17 +79,20 @@ def jalankan_klien(host: str, port: int, dsa_pk: bytes, pesan_otomatis: str | No
             pesan = input("Klien > ").strip()
             if not pesan:
                 continue
+            pesan_bytes = pesan.encode("utf-8")
             record = enkripsi_record(
-                kunci["key_c2s"], kunci["iv_c2s"], counter_c2s, pesan.encode("utf-8")
+                kunci["key_c2s"], kunci["iv_c2s"], counter_c2s, pesan_bytes
             )
+            cetak_proses_enkripsi("Klien", counter_c2s, kunci["iv_c2s"], pesan_bytes, record)
             counter_c2s += 1
             kirim_paket(sock, record)
 
+            record_masuk = terima_paket(sock)
             balasan = dekripsi_record(
-                kunci["key_s2c"], kunci["iv_s2c"], counter_s2c, terima_paket(sock)
+                kunci["key_s2c"], kunci["iv_s2c"], counter_s2c, record_masuk
             )
+            cetak_proses_dekripsi("Klien", counter_s2c, kunci["iv_s2c"], record_masuk, balasan)
             counter_s2c += 1
-            print(f"[Klien] Balasan server: {balasan.decode('utf-8')}")
 
             if pesan.lower() == "keluar":
                 break

@@ -94,6 +94,39 @@ def dekripsi_record(key: bytes, base_iv: bytes, expected_counter: int, record: b
     return AESGCM(key).decrypt(nonce, record[8:], aad)
 
 
+def ringkas_hex(data: bytes, max_bytes: int = 16) -> str:
+    """Format potongan byte menjadi string hex ringkas untuk tampilan terminal."""
+    if len(data) <= max_bytes:
+        return data.hex()
+    return f"{data[:max_bytes].hex()}... ({len(data)} byte)"
+
+
+def cetak_proses_enkripsi(
+    peran: str, counter: int, base_iv: bytes, plaintext: bytes, record: bytes
+) -> None:
+    """Tampilkan visual proses enkripsi AES-256-GCM di terminal."""
+    nonce = buat_nonce(base_iv, counter)
+    ciphertext = record[8:]
+    print(f"[{peran}] +-- ENKRIPSI AES-256-GCM (Record #{counter}) --")
+    print(f"[{peran}] | Plaintext  : {plaintext.decode('utf-8', errors='replace')}")
+    print(f"[{peran}] | Nonce      : {nonce.hex()} (12 byte)")
+    print(f"[{peran}] | Ciphertext : {ringkas_hex(ciphertext)}")
+    print(f"[{peran}] +-----------------------------------------")
+
+
+def cetak_proses_dekripsi(
+    peran: str, counter: int, base_iv: bytes, record: bytes, plaintext: bytes
+) -> None:
+    """Tampilkan visual proses dekripsi AES-256-GCM di terminal."""
+    nonce = buat_nonce(base_iv, counter)
+    ciphertext = record[8:]
+    print(f"[{peran}] +-- DEKRIPSI AES-256-GCM (Record #{counter}) --")
+    print(f"[{peran}] | Ciphertext : {ringkas_hex(ciphertext)}")
+    print(f"[{peran}] | Nonce      : {nonce.hex()} (12 byte)")
+    print(f"[{peran}] | Plaintext  : {plaintext.decode('utf-8', errors='replace')}")
+    print(f"[{peran}] +-----------------------------------------")
+
+
 def muat_atau_buat_identitas_server(
     pk_path: Path = SERVER_PK_FILE, sk_path: Path = SERVER_SK_FILE
 ) -> tuple[bytes, bytes]:

@@ -7,11 +7,14 @@ from kyber_py.ml_kem import ML_KEM_1024
 from protokol_pqc import (
     DEFAULT_HOST,
     DEFAULT_PORT,
+    cetak_proses_dekripsi,
+    cetak_proses_enkripsi,
     dekripsi_record,
     enkripsi_record,
     hitung_hash_transkrip,
     kirim_paket,
     muat_atau_buat_identitas_server,
+    ringkas_hex,
     terima_paket,
     turunkan_kunci_sesi,
 )
@@ -44,6 +47,9 @@ def tangani_klien(conn: socket.socket, addr: tuple[str, int], dsa_sk: bytes) -> 
         transcript_hash = hitung_hash_transkrip(client_nonce, kem_pk, ct)
         kunci = turunkan_kunci_sesi(shared_secret, transcript_hash)
         print("[Server] Handshake berhasil! Kunci sesi AES-256-GCM siap.")
+        print(f"[Server]   Shared Secret : {ringkas_hex(shared_secret)}")
+        print(f"[Server]   Kunci C->S    : {ringkas_hex(kunci['key_c2s'])}")
+        print(f"[Server]   Kunci S->C    : {ringkas_hex(kunci['key_s2c'])}")
 
         # 6. Pertukaran pesan terenkripsi
         counter_c2s = 1
@@ -58,22 +64,26 @@ def tangani_klien(conn: socket.socket, addr: tuple[str, int], dsa_sk: bytes) -> 
             plaintext = dekripsi_record(
                 kunci["key_c2s"], kunci["iv_c2s"], counter_c2s, record_masuk
             )
+            cetak_proses_dekripsi("Server", counter_c2s, kunci["iv_c2s"], record_masuk, plaintext)
             counter_c2s += 1
             pesan = plaintext.decode("utf-8")
-            print(f"[Server] Pesan diterima (dekripsi): {pesan}")
 
             if pesan.lower() == "keluar":
                 balasan = "Sesi ditutup oleh server."
+                balasan_bytes = balasan.encode("utf-8")
                 record_keluar = enkripsi_record(
-                    kunci["key_s2c"], kunci["iv_s2c"], counter_s2c, balasan.encode("utf-8")
+                    kunci["key_s2c"], kunci["iv_s2c"], counter_s2c, balasan_bytes
                 )
+                cetak_proses_enkripsi("Server", counter_s2c, kunci["iv_s2c"], balasan_bytes, record_keluar)
                 kirim_paket(conn, record_keluar)
                 break
 
             balasan = f"Server menerima: '{pesan}'"
+            balasan_bytes = balasan.encode("utf-8")
             record_keluar = enkripsi_record(
-                kunci["key_s2c"], kunci["iv_s2c"], counter_s2c, balasan.encode("utf-8")
+                kunci["key_s2c"], kunci["iv_s2c"], counter_s2c, balasan_bytes
             )
+            cetak_proses_enkripsi("Server", counter_s2c, kunci["iv_s2c"], balasan_bytes, record_keluar)
             counter_s2c += 1
             kirim_paket(conn, record_keluar)
     except Exception as exc:
